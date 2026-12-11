@@ -7,6 +7,7 @@ from .deanonymize_keep import DeanonymizeKeep
 from .encrypt import Encrypt
 
 from .decrypt import Decrypt  # isort:skip
+from .deterministic_pseudonymize import DeterministicPseudonymize
 from .hash import Hash
 from .keep import Keep
 from .mask import Mask
@@ -34,6 +35,7 @@ __all__ = [
     "Custom",
     "Encrypt",
     "Decrypt",
+    "DeterministicPseudonymize",
     "AESCipher",
     "OperatorsFactory",
     "AHDS_AVAILABLE",

@@ -213,7 +213,7 @@ paths:
                   type: string
                   example: "mask"
               example:
-                [ "hash", "mask", "redact", "replace", "encrypt" ]
+                [ "hash", "mask", "redact", "replace", "encrypt", "deterministic_pseudonymize" ]
 
 
   /deanonymize:

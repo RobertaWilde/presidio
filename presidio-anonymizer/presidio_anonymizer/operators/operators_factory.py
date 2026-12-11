@@ -8,6 +8,7 @@ from presidio_anonymizer.operators import (
     Custom,
     DeanonymizeKeep,
     Decrypt,
+    DeterministicPseudonymize,
     Encrypt,
     Hash,
     Keep,
@@ -21,7 +22,16 @@ from presidio_anonymizer.operators import (
 logger = logging.getLogger("presidio-anonymizer")
 
 # Predefined operators
-ANONYMIZERS = [Custom, Encrypt, Hash, Keep, Mask, Redact, Replace]
+ANONYMIZERS = [
+    Custom,
+    DeterministicPseudonymize,
+    Encrypt,
+    Hash,
+    Keep,
+    Mask,
+    Redact,
+    Replace,
+]
 if AHDS_AVAILABLE and AHDSSurrogate:
     ANONYMIZERS.append(AHDSSurrogate)
 

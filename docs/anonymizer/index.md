@@ -241,6 +241,7 @@ of the AnalyzerEngine"
 | Anonymize     | replace       | Replace the PII with desired value                                  | `new_value`: replaces existing text with the given value.<br> If `new_value` is not supplied or empty, default behavior will be: <entity_type\> e.g: <PHONE_NUMBER\>                              |
 | Anonymize     | redact        | Remove the PII completely from text                                 | None                                                                                                                                                                                              |
 | Anonymize     | hash          | Hashes the PII text using salted hashing for security              | `hash_type`: sets the type of hashing. Can be either `sha256` or `sha512`. The default is `sha256`.<br>`salt`: Optional salt for reproducible hashing. If not provided, a random salt is generated per entity to prevent brute-force attacks. To maintain referential integrity across records/calls, provide a consistent salt (see example below). |
+| Anonymize     | deterministic_pseudonymize | Replaces PII with a version-tagged, deterministic pseudonym for cross-batch and cross-rule alignment | `key`: secret key (string/bytes, at least 16 bytes); alternatively set the `PRESIDIO_PSEUDONYMIZE_KEY` environment variable.<br>`rule_version`: tag of the active anonymization rule set, recorded in every output.<br>`token_length`: optional hex length of the stable token (8-64, default 16).<br>`prefix`: optional output prefix (default `pseudo`). |
 | Anonymize     | mask          | Replace the PII with a given character                              | `chars_to_mask`: the amount of characters out of the PII that should be replaced. <br> `masking_char`: the character to be replaced with. <br> `from_end`: Whether to mask the PII from it's end. |
 | Anonymize     | encrypt       | Encrypt the PII using a given key                                   | `key`: a cryptographic key used for the encryption.                                                                                                                                               |
 | Anonymize     | custom        | Replace the PII with the result of the function executed on the PII | `lambda`: lambda to execute on the PII data. The lambda return type must be a string.                                                                                                             |
@@ -374,6 +375,69 @@ Results:
     My name is Inigo Montoya. You Killed my Father. Prepare to die. BTW my number is: <
     PHONE_NUMBER><SSN>.
     ```
+
+## Deterministic pseudonymization across rule versions
+
+When anonymization rules are upgraded, historical and new batches must remain
+joinable: the same real-world entity needs a stable correlation key even
+though the rule set that produced each batch changed. The
+`deterministic_pseudonymize` operator is the explicit opt-in for this
+requirement. It is stateless and derives every pseudonym from a keyed HMAC,
+so workers, batches and processes produce identical outputs without sharing a
+mapping table.
+
+Each pseudonym has the shape `<prefix>-<rule_version>-<stable_token>`:
+
+- The **stable token** is `HMAC-SHA256(key, entity_type + value)`, truncated
+  to `token_length`. It deliberately excludes `rule_version`, so the same
+  entity yields the same stable token under every rule version and can be
+  joined across batches.
+- The **rule version tag** records which rule set produced the output.
+  Rolling the configuration back to an older `rule_version` makes new outputs
+  carry the old tag again while the stable token stays identical, restoring
+  the previous output exactly.
+
+```python
+from presidio_anonymizer import AnonymizerEngine
+from presidio_anonymizer.entities import RecognizerResult, OperatorConfig
+from presidio_anonymizer.operators import DeterministicPseudonymize
+
+engine = AnonymizerEngine()
+
+def operators_for(rule_version):
+    return {
+        "PERSON": OperatorConfig(
+            "deterministic_pseudonymize",
+            # Keep the key stable for as long as historical data is queried.
+            # Rotating the key invalidates every previously issued token.
+            {"key": "a-long-random-secret-key", "rule_version": rule_version},
+        )
+    }
+
+result = engine.anonymize(
+    "John Doe",
+    [RecognizerResult("PERSON", 0, 8, 0.9)],
+    operators_for("v2"),
+)
+# result.text -> "pseudo-v2-<stable_token>"
+
+# Extract the version-independent join key from any batch, old or new.
+token = DeterministicPseudonymize.extract_stable_token(result.text)
+```
+
+!!! warning "Deterministic output is an opt-in trade-off"
+    Deterministic, keyed pseudonyms are vulnerable to dictionary attacks when
+    the underlying value space is small. Use a random key of at least 16
+    bytes stored in a secret manager, never log the key or the original PII,
+    and rotate the key only together with a full re-anonymization of
+    historical data. Presidio remains stateless: key management is the
+    caller's responsibility.
+
+!!! note "Detection changes are separate from anonymization changes"
+    This operator stabilizes the anonymization step. If an analyzer rule
+    upgrade changes entity boundaries or entity types, the values fed to the
+    operator change as well. Pin analyzer configuration per `rule_version`
+    and re-validate entity spans when correlating long-running datasets.
 
 ## Creating a new `operator`
 

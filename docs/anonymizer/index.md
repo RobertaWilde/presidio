@@ -241,6 +241,7 @@ of the AnalyzerEngine"
 | Anonymize     | replace       | Replace the PII with desired value                                  | `new_value`: replaces existing text with the given value.<br> If `new_value` is not supplied or empty, default behavior will be: <entity_type\> e.g: <PHONE_NUMBER\>                              |
 | Anonymize     | redact        | Remove the PII completely from text                                 | None                                                                                                                                                                                              |
 | Anonymize     | hash          | Hashes the PII text using salted hashing for security              | `hash_type`: sets the type of hashing. Can be either `sha256` or `sha512`. The default is `sha256`.<br>`salt`: Optional salt for reproducible hashing. If not provided, a random salt is generated per entity to prevent brute-force attacks. To maintain referential integrity across records/calls, provide a consistent salt (see example below). |
+| Anonymize     | linkable_hash | Produces an irreversible keyed token that remains stable across batches for correlation analysis | `key`: at least 32 secret bytes, or `PRESIDIO_LINKABLE_HASH_KEY`.<br>`algorithm`: `keyed-sha256` (default) or `hmac-sha256`.<br>`domain`: shared purpose/namespace for joinability.<br>`token_length`: 16-64 hex characters (default 32).<br>`prefix`: optional output prefix. |
 | Anonymize     | mask          | Replace the PII with a given character                              | `chars_to_mask`: the amount of characters out of the PII that should be replaced. <br> `masking_char`: the character to be replaced with. <br> `from_end`: Whether to mask the PII from it's end. |
 | Anonymize     | encrypt       | Encrypt the PII using a given key                                   | `key`: a cryptographic key used for the encryption.                                                                                                                                               |
 | Anonymize     | custom        | Replace the PII with the result of the function executed on the PII | `lambda`: lambda to execute on the PII data. The lambda return type must be a string.                                                                                                             |
@@ -305,6 +306,91 @@ print(result.text)
     - Use a salt of at least 128 bits (16 bytes) - enforced by the operator
     - Never include the salt in anonymized output
     - For maximum security without referential integrity needs, omit the salt parameter to use random per-entity salts
+
+### Linkable irreversible tokens for correlation analysis
+
+`redact` and the default random-salt `hash` maximize unlinkability, but they
+also prevent business teams from joining records across batches. The explicit
+opt-in `linkable_hash` operator resolves that trade-off by deriving a stable
+correlation token from a secret key:
+
+```text
+token = SHA-256(protocol | domain | entity_type | value || key)[:token_length]
+```
+
+The token is one-way and has no matching deanonymizer. The same key, domain,
+entity type and value always produce the same token, so records from different
+batches, workers or processes can be joined without storing a mapping table.
+Use a different `domain` for each analytics purpose and share it only with the
+pipelines that need that correlation. The engine injects the detected entity
+type, so a phone number and a person name with the same literal text do not
+share a namespace.
+
+Generate one high-entropy key and provide it through a secret manager or the
+`PRESIDIO_LINKABLE_HASH_KEY` environment variable:
+
+```bash
+export PRESIDIO_LINKABLE_HASH_KEY="$(openssl rand -hex 32)"
+```
+
+```python
+from presidio_anonymizer import AnonymizerEngine
+from presidio_anonymizer.entities import RecognizerResult, OperatorConfig
+from presidio_anonymizer.operators import LinkableHash
+
+engine = AnonymizerEngine()
+result = engine.anonymize(
+    text="Contact phone 13800138000 today",
+    analyzer_results=[RecognizerResult("PHONE_NUMBER", 14, 25, 0.9)],
+    operators={
+        "PHONE_NUMBER": OperatorConfig(
+            "linkable_hash",
+            {"domain": "crm-correlation", "token_length": 32},
+        )
+    },
+)
+
+join_key = LinkableHash.extract_token(result.text)
+```
+
+The default domain-separated keyed SHA-256 path has the same one-hash cost
+class as the existing salted `hash` operator; the bundled acceptance check
+compares its median throughput against that baseline and requires at least
+90%. Set `"algorithm": "hmac-sha256"` if your security policy requires the
+standard HMAC construction; that option performs two hash passes and has a
+different throughput profile, so rerun the benchmark for that configuration.
+
+Run the repeatable requirement check from the package directory:
+
+```bash
+cd presidio-anonymizer
+uv sync --locked --group dev
+uv run python scripts/verify_linkable_hash.py \
+  --events 50000 --workers 8 --duration-seconds 10 \
+  --report-path ../artifacts/linkable-hash-verification.json
+```
+
+The script fails unless the default operator reaches at least 90% of the
+median throughput of the existing deterministic salted `hash` baseline,
+threaded output is complete and identical to sequential output, and the
+bounded chunked soak stays within the RSS limits. A seven-day stability run
+uses the same entry point:
+
+```bash
+uv run python scripts/verify_linkable_hash.py \
+  --duration-seconds 604800 --events 100000 --workers 8 --chunk-size 2000 \
+  --memory-limit-mb 256 --memory-growth-mb 32 \
+  --report-path ../artifacts/linkable-hash-weekly-soak.json
+```
+
+!!! warning "Linkability is an intentional privacy boundary"
+    Deterministic tokens are linkable by design. Data consumers should receive
+    tokens without the key. A party that obtains the key can test guessed
+    values for low-entropy fields such as phone numbers or national IDs, so
+    store the key in a secret manager, rotate it only together with a full
+    re-tokenization of historical data, and never log the key or original
+    PII. Keep the key stable for the entire period over which historical and
+    new records must be joined.
 
 ## Handling overlaps between entities
 

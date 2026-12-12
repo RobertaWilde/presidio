@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "irreversible-and-linkable",
+      "passed": true,
+      "detail": "records=50000, unique_tokens=50000, deterministic=True, key_separation=True, no_deanonymizer=True"
+    },
+    {
+      "name": "throughput-at-least-90-percent-baseline",
+      "passed": true,
+      "detail": "linkable=1,704,683 rec/s, baseline_hash=1,817,233 rec/s, ratio=0.938, required>=0.90"
+    },
+    {
+      "name": "concurrent-processing-no-race-or-gap",
+      "passed": true,
+      "detail": "workers=8, records=50000, repeated_same_token_unique=1"
+    },
+    {
+      "name": "bounded-memory-and-soak-no-growth",
+      "passed": true,
+      "detail": "mode=duration, processed=2492000, duration=10.01s, rss_warm=65.43MiB, rss_max=65.55MiB, growth=0.12MiB, limits=(512.0MiB absolute, 64.0MiB growth)"
+    }
+  ],
+  "metrics": {
+    "correctness": {
+      "records": 50000,
+      "unique_tokens": 50000,
+      "first_token_sample": "4399d7b7b6f5aa8d63b658b8ec895f7d"
+    },
+    "throughput": {
+      "sample_count": 20000,
+      "rounds": 9,
+      "linkable_records_per_second": 1704683,
+      "baseline_hash_records_per_second": 1817233,
+      "ratio": 0.9381,
+      "required_ratio": 0.9
+    },
+    "concurrency": {
+      "workers": 8,
+      "records": 50000
+    },
+    "memory_soak": {
+      "mode": "duration",
+      "processed_records": 2492000,
+      "duration_seconds": 10.01,
+      "rss_warm_mib": 65.43,
+      "rss_max_mib": 65.55,
+      "rss_growth_mib": 0.12,
+      "absolute_limit_mib": 512.0,
+      "growth_limit_mib": 64.0,
+      "chunk_size": 2000
+    }
+  }
+}

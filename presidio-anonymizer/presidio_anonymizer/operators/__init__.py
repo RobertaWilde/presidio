@@ -9,12 +9,14 @@ from .encrypt import Encrypt
 from .decrypt import Decrypt  # isort:skip
 from .hash import Hash
 from .keep import Keep
+from .linkable_hash import LinkableHash
 from .mask import Mask
 from .redact import Redact
 from .replace import Replace
 
 try:
     from .ahds_surrogate import AHDSSurrogate
+
     AHDS_AVAILABLE = True
 except ImportError:
     AHDSSurrogate = None
@@ -35,6 +37,7 @@ __all__ = [
     "Encrypt",
     "Decrypt",
     "AESCipher",
+    "LinkableHash",
     "OperatorsFactory",
     "AHDS_AVAILABLE",
 ]

@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid82202",
+  "B": "/home/dev/feedback/uid82202",
+  "sha": "dd359390cc737d12a1bd37b424b06df75d2db85d",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "microsoft",
+    "repo": "presidio",
+    "sha": "dd359390cc737d12a1bd37b424b06df75d2db85d"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "presidio",
+    "cloneUrl": "https://github.com/RobertaWilde/presidio.git"
+  },
+  "at": "2026-12-11T23:47:19.861Z"
+}

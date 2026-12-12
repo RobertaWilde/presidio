@@ -35,6 +35,14 @@ Presidio anonymizer comes by default with the following anonymizers:
         - `hash_type`: Sets the type of hashing. 
           Can be either `sha256` or `sha512` (`md5` is deprecated as of version 2.2.358).
           The default hash type is `sha256`.
+-   **Linkable Hash**: Replaces PII with a keyed, irreversible token that is
+    stable across batches for correlation analysis.
+    -   Parameters:
+        - `key`: A high-entropy secret of at least 32 bytes, or the
+          `PRESIDIO_LINKABLE_HASH_KEY` environment variable.
+        - `algorithm`: `keyed-sha256` (default) or `hmac-sha256`.
+        - `domain`: Shared purpose namespace used to join related batches.
+        - `token_length`: Hex token length from 16 to 64 characters.
 -   **Mask**: Replaces the PII with a sequence of a given character.
     -   Parameters:
 

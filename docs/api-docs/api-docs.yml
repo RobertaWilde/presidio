@@ -213,7 +213,7 @@ paths:
                   type: string
                   example: "mask"
               example:
-                [ "hash", "mask", "redact", "replace", "encrypt" ]
+                [ "hash", "linkable_hash", "mask", "redact", "replace", "encrypt" ]
 
 
   /deanonymize:
@@ -454,6 +454,7 @@ components:
               - $ref: "#/components/schemas/Redact"
               - $ref: "#/components/schemas/Mask"
               - $ref: "#/components/schemas/Hash"
+              - $ref: "#/components/schemas/LinkableHash"
               - $ref: "#/components/schemas/Encrypt"
           default:
             { "DEFAULT": { "type": "replace", "new_value": "<ENTITY_TYPE>" } }
@@ -688,6 +689,46 @@ components:
             - sha512
           example: sha256
           default: sha256
+
+    LinkableHash:
+      title: LinkableHash
+      description: "Replace with a stable, keyed, irreversible correlation token"
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: "linkable_hash"
+          example: linkable_hash
+        key:
+          type: string
+          description: "Secret key of at least 32 bytes. Omit to use PRESIDIO_LINKABLE_HASH_KEY."
+          example: "0123456789abcdef0123456789abcdef"
+        algorithm:
+          type: string
+          description: "Keyed derivation algorithm"
+          enum:
+            - keyed-sha256
+            - hmac-sha256
+          example: keyed-sha256
+          default: keyed-sha256
+        domain:
+          type: string
+          description: "Shared purpose or dataset namespace for joinable tokens"
+          example: crm-correlation
+          default: default
+        token_length:
+          type: integer
+          description: "Number of lowercase hex characters to retain (16-64)"
+          minimum: 16
+          maximum: 64
+          example: 32
+          default: 32
+        prefix:
+          type: string
+          description: "Optional output prefix separated from the token by a colon"
+          example: person
 
     Encrypt:
       title: Encrypt
